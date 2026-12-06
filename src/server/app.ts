@@ -2590,7 +2590,7 @@ Available customers: ${JSON.stringify(customers)}`;
             parts: [
               {
                 inlineData: {
-                  mimeType: parsed.data.audioMimeType || 'audio/webm',
+                  mimeType: (parsed.data.audioMimeType || 'audio/webm').split(';')[0] || 'audio/webm',
                   data: parsed.data.audioBase64,
                 },
               },
