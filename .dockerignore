@@ -1,10 +1,3 @@
-node_modules
+﻿node_modules
+.git
 dist
-dev-dist
-data
-.env
-.env.*
-!.env.example
-*.log
-test-results
-playwright-report
