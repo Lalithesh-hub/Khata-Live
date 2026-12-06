@@ -2585,7 +2585,7 @@ Available customers: ${JSON.stringify(customers)}`;
           return;
         }
         const transcribeRes = await aiClient.models.generateContent({
-          model: 'gemini-3.5-transcribe',
+          model: 'gemini-2.5-flash',
           contents: {
             parts: [
               {
