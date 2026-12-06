@@ -3,6 +3,11 @@ import type { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Ensure Linux containers expose system CA bundle to Rustls/libsql
+if (!process.env.SSL_CERT_FILE && fs.existsSync('/etc/ssl/certs/ca-certificates.crt')) {
+  process.env.SSL_CERT_FILE = '/etc/ssl/certs/ca-certificates.crt';
+}
+
 type LibsqlInstance = InstanceType<typeof Database> & { sync?: () => void };
 
 let dbInstance: LibsqlInstance | null = null;
@@ -60,26 +65,31 @@ export function getDb(overridePath?: string): DatabaseSync {
     }
   }
 
-  const useTurso =
-    targetPath !== ':memory:' &&
-    Boolean(process.env.TURSO_DATABASE_URL) &&
-    Boolean(process.env.TURSO_AUTH_TOKEN);
+  const rawTursoUrl = (process.env.TURSO_DATABASE_URL || '').trim();
+  const tursoUrl = rawTursoUrl.replace(/^libsql:\/\//i, 'https://');
+  const tursoToken = (process.env.TURSO_AUTH_TOKEN || '').trim();
+  const useTurso = targetPath !== ':memory:' && Boolean(tursoUrl) && Boolean(tursoToken);
 
-  const db = (
-    useTurso
-      ? new (Database as unknown as new (path: string, opts: Record<string, unknown>) => LibsqlInstance)(
-          targetPath,
-          {
-            syncUrl: process.env.TURSO_DATABASE_URL!,
-            authToken: process.env.TURSO_AUTH_TOKEN!,
-          },
-        )
-      : new Database(targetPath)
-  ) as LibsqlInstance;
-
-  if (useTurso && db.sync) {
-    db.sync();
+  let db: LibsqlInstance;
+  if (useTurso) {
+    try {
+      db = new (Database as unknown as new (path: string, opts: Record<string, unknown>) => LibsqlInstance)(
+        targetPath,
+        {
+          syncUrl: tursoUrl,
+          authToken: tursoToken,
+        },
+      );
+      db.sync?.();
+      console.log('Connected to Turso cloud SQLite replica.');
+    } catch (err) {
+      console.error('Turso init failed, falling back to local SQLite:', err);
+      db = new Database(targetPath) as LibsqlInstance;
+      db.exec('PRAGMA journal_mode = WAL;');
+      db.exec('PRAGMA synchronous = NORMAL;');
+    }
   } else {
+    db = new Database(targetPath) as LibsqlInstance;
     db.exec('PRAGMA journal_mode = WAL;');
     db.exec('PRAGMA synchronous = NORMAL;');
   }

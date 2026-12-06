@@ -2489,7 +2489,8 @@ Available customers: ${JSON.stringify(customers)}`;
 
       const draft = JSON.parse(response.text || '{}');
       res.json({ draft });
-    } catch {
+    } catch (err) {
+      console.error('Voice assistant error:', err);
       res.status(502).json({ code: 'ERR_VOICE_FAILED' });
     }
   });
@@ -2685,7 +2686,6 @@ STRICT BOUNDARY RULES:
           contents: `User message: ${JSON.stringify(transcript)}\nUI fallback locale: ${parsed.data.locale}\nShop live snapshot: ${JSON.stringify(shopSnapshot)}`,
           config: {
             systemInstruction,
-            thinkingConfig: { thinkingBudget: 0 },
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -2762,7 +2762,8 @@ STRICT BOUNDARY RULES:
         rawText = oaiJson.choices?.[0]?.message?.content || '{}';
       }
 
-      const raw = JSON.parse(rawText) as {
+      const cleanedJson = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+      const raw = JSON.parse(cleanedJson) as {
         detectedLanguage?: string;
         bcp47?: string;
         inScope?: boolean;
@@ -2857,7 +2858,7 @@ STRICT BOUNDARY RULES:
       if (ttsClient) {
         try {
           const ttsRes = await ttsClient.models.generateContent({
-          model: 'gemini-3.8-flash-lite-tts',
+          model: 'gemini-2.5-flash-preview-tts',
           contents: [
             {
               role: 'user',
@@ -2917,7 +2918,8 @@ STRICT BOUNDARY RULES:
         draftCustomer: safeDraftCustomer,
         navigateTo: safeNav,
       });
-    } catch {
+    } catch (err) {
+      console.error('Voice assistant error:', err);
       res.status(502).json({ code: 'ERR_VOICE_FAILED' });
     }
   });
