@@ -30,10 +30,6 @@ export default defineConfig(() => {
               type: 'image/png',
               purpose: 'any',
             },
-		server: {
-  host: '0.0.0.0',
-  allowedHosts: ['khata-live.onrender.com', '.onrender.com'],
-},
             {
               src: '/pwa-512x512.png',
               sizes: '512x512',
@@ -127,6 +123,8 @@ export default defineConfig(() => {
       },
     },
     server: {
+      host: '0.0.0.0',
+      allowedHosts: ['khata-live.onrender.com', '.onrender.com'],
       hmr: false as const,
       ws: false as const,
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
