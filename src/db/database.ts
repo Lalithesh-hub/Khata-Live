@@ -79,6 +79,7 @@ export function getDb(overridePath?: string): DatabaseSync {
           syncUrl: tursoUrl,
           authToken: tursoToken,
           tls: true,
+          tls: true,
         },
       );
       db.sync?.();
