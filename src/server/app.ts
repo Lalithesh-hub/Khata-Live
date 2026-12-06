@@ -85,6 +85,8 @@ import type {
   UserRole,
 } from '../shared/types.ts';
 
+const VOICE_MODEL = process.env.VOICE_MODEL || 'gemini-3.5-flash-lite';
+
 let sharedAiClient: GoogleGenAI | null = null;
 let sharedTtsClient: GoogleGenAI | null = null;
 
@@ -2466,7 +2468,7 @@ Available shop items: ${JSON.stringify(items)}
 Available customers: ${JSON.stringify(customers)}`;
 
       const response = await clients.ai.models.generateContent({
-        model: 'gemini-2.5-flash-lite',
+        model: VOICE_MODEL,
         contents: prompt,
         config: {
           systemInstruction,
@@ -2586,7 +2588,7 @@ Available customers: ${JSON.stringify(customers)}`;
           return;
         }
         const transcribeRes = await aiClient.models.generateContent({
-          model: 'gemini-2.5-flash-lite',
+          model: VOICE_MODEL,
           contents: {
             parts: [
               {
@@ -2682,7 +2684,7 @@ STRICT BOUNDARY RULES:
       let rawText = '{}';
       if (aiClient) {
         const agentRes = await aiClient.models.generateContent({
-          model: 'gemini-2.5-flash-lite',
+          model: VOICE_MODEL,
           contents: `User message: ${JSON.stringify(transcript)}\nUI fallback locale: ${parsed.data.locale}\nShop live snapshot: ${JSON.stringify(shopSnapshot)}`,
           config: {
             systemInstruction,
