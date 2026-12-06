@@ -30,6 +30,10 @@ export default defineConfig(() => {
               type: 'image/png',
               purpose: 'any',
             },
+		server: {
+  host: '0.0.0.0',
+  allowedHosts: ['khata-live.onrender.com', '.onrender.com'],
+},
             {
               src: '/pwa-512x512.png',
               sizes: '512x512',
