@@ -1,4 +1,4 @@
-﻿import Database from 'libsql';
+import Database from 'libsql';
 import type { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -66,7 +66,7 @@ export function getDb(overridePath?: string): DatabaseSync {
   }
 
   const rawTursoUrl = (process.env.TURSO_DATABASE_URL || '').trim();
-  const tursoUrl = rawTursoUrl.replace(/^libsql:\/\//i, 'https://');
+  const tursoUrl = rawTursoUrl;
   const tursoToken = (process.env.TURSO_AUTH_TOKEN || '').trim();
   const useTurso = targetPath !== ':memory:' && Boolean(tursoUrl) && Boolean(tursoToken);
 
@@ -78,6 +78,7 @@ export function getDb(overridePath?: string): DatabaseSync {
         {
           syncUrl: tursoUrl,
           authToken: tursoToken,
+          tls: true,
         },
       );
       db.sync?.();
