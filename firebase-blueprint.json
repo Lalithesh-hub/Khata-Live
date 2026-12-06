@@ -1,0 +1,94 @@
+{
+  "entities": {
+    "ShopBackup": {
+      "title": "ShopBackup",
+      "description": "Encrypted/scoped cloud backup metadata for a shop owned by a verified Firebase user.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the shop owner."
+        },
+        "shopId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique identifier of the shop."
+        },
+        "shopName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name of the shop."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["grocery", "tailoring", "hardware", "pharmacy", "other"],
+          "description": "Shop business category."
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Total inventory items in backup."
+        },
+        "customerCount": {
+          "type": "integer",
+          "description": "Total customers in backup."
+        },
+        "entryCount": {
+          "type": "integer",
+          "description": "Total ledger entries in backup."
+        },
+        "snapshotJson": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500000,
+          "description": "Serialized backup summary."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of initial backup creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest backup update."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "shopId",
+        "shopName",
+        "category",
+        "itemCount",
+        "customerCount",
+        "entryCount",
+        "snapshotJson",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ConnectionTest": {
+      "title": "ConnectionTest",
+      "description": "Read-only connectivity probe document.",
+      "type": "object",
+      "properties": {
+        "ok": { "type": "boolean" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/ShopBackup" },
+      "description": "Per-owner cloud backup snapshots isolated under the authenticated user path."
+    },
+    "/test/{docId}": {
+      "schema": { "$ref": "#/entities/ConnectionTest" },
+      "description": "Connectivity check path."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Khata Live",
+  "description": "Bilingual English and Tamil shop ledger, inventory stock, credit approvals, restock, and day-end cash reconciliation with a 3D stock shelf.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

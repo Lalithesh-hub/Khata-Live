@@ -1,0 +1,108 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'lalitheshgp@gmail.com';
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidShopBackup(data, userId) {
+      return data.keys().hasAll([
+        'ownerUid',
+        'shopId',
+        'shopName',
+        'category',
+        'itemCount',
+        'customerCount',
+        'entryCount',
+        'snapshotJson',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerUid',
+        'shopId',
+        'shopName',
+        'category',
+        'itemCount',
+        'customerCount',
+        'entryCount',
+        'snapshotJson',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.ownerUid is string
+      && data.ownerUid == userId
+      && isValidId(data.ownerUid)
+      && isValidId(data.shopId)
+      && data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 100
+      && data.category in ['grocery', 'tailoring', 'hardware', 'pharmacy', 'other']
+      && data.itemCount is int && data.itemCount >= 0 && data.itemCount <= 100000
+      && data.customerCount is int && data.customerCount >= 0 && data.customerCount <= 100000
+      && data.entryCount is int && data.entryCount >= 0 && data.entryCount <= 1000000
+      && data.snapshotJson is string && data.snapshotJson.size() >= 2 && data.snapshotJson.size() <= 500000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/backups/{backupId} {
+      allow get: if isValidId(userId) && isValidId(backupId) && (isOwner(userId) || isAdmin());
+      allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerUid == userId;
+      allow create: if isValidId(userId)
+        && isValidId(backupId)
+        && isOwner(userId)
+        && isValidShopBackup(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidId(backupId)
+        && (isOwner(userId) || isAdmin())
+        && isValidShopBackup(incoming(), userId)
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().shopId == existing().shopId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'shopName',
+          'category',
+          'itemCount',
+          'customerCount',
+          'entryCount',
+          'snapshotJson',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isValidId(backupId) && (isOwner(userId) || isAdmin());
+    }
+
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+  }
+}
