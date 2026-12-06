@@ -1,8 +1,11 @@
-import { DatabaseSync } from 'node:sqlite';
+﻿import Database from 'libsql';
+import type { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 
-let dbInstance: DatabaseSync | null = null;
+type LibsqlInstance = InstanceType<typeof Database> & { sync?: () => void };
+
+let dbInstance: LibsqlInstance | null = null;
 let currentDbPath: string | null = null;
 
 export function getDataDir(): string {
@@ -21,6 +24,17 @@ export function getUploadsDir(): string {
   return dir;
 }
 
+export function syncTurso(db: unknown = dbInstance): void {
+  const target = db as LibsqlInstance | null;
+  if (target?.sync && process.env.TURSO_DATABASE_URL && process.env.TURSO_AUTH_TOKEN) {
+    try {
+      target.sync();
+    } catch (err) {
+      console.error('Turso sync error:', err);
+    }
+  }
+}
+
 export function getDb(overridePath?: string): DatabaseSync {
   const targetPath =
     overridePath ||
@@ -28,7 +42,7 @@ export function getDb(overridePath?: string): DatabaseSync {
     path.join(getDataDir(), 'khata.db');
 
   if (dbInstance && currentDbPath === targetPath) {
-    return dbInstance;
+    return dbInstance as unknown as DatabaseSync;
   }
 
   if (dbInstance) {
@@ -46,14 +60,35 @@ export function getDb(overridePath?: string): DatabaseSync {
     }
   }
 
-  const db = new DatabaseSync(targetPath);
-  db.exec('PRAGMA journal_mode = WAL;');
-  db.exec('PRAGMA synchronous = NORMAL;');
+  const useTurso =
+    targetPath !== ':memory:' &&
+    Boolean(process.env.TURSO_DATABASE_URL) &&
+    Boolean(process.env.TURSO_AUTH_TOKEN);
+
+  const db = (
+    useTurso
+      ? new (Database as unknown as new (path: string, opts: Record<string, unknown>) => LibsqlInstance)(
+          targetPath,
+          {
+            syncUrl: process.env.TURSO_DATABASE_URL!,
+            authToken: process.env.TURSO_AUTH_TOKEN!,
+          },
+        )
+      : new Database(targetPath)
+  ) as LibsqlInstance;
+
+  if (useTurso && db.sync) {
+    db.sync();
+  } else {
+    db.exec('PRAGMA journal_mode = WAL;');
+    db.exec('PRAGMA synchronous = NORMAL;');
+  }
+
   db.exec('PRAGMA busy_timeout = 5000;');
   db.exec('PRAGMA foreign_keys = ON;');
   dbInstance = db;
   currentDbPath = targetPath;
-  return db;
+  return db as unknown as DatabaseSync;
 }
 
 export function runMigrations(db: DatabaseSync = getDb()): void {
@@ -86,6 +121,7 @@ export function runMigrations(db: DatabaseSync = getDb()): void {
       db.exec(sql);
       markStmt.run(file, new Date().toISOString());
       db.exec('COMMIT;');
+      syncTurso(db);
     } catch (err) {
       db.exec('ROLLBACK;');
       throw err;
@@ -98,6 +134,7 @@ export function withTransaction<T>(db: DatabaseSync, fn: () => T): T {
   try {
     const result = fn();
     db.exec('COMMIT;');
+    syncTurso(db);
     return result;
   } catch (err) {
     try {
