@@ -17,9 +17,6 @@ import {
 } from 'lucide-react';
 import { I18nProvider, useI18n } from './i18n/index.tsx';
 import { apiFetch, ApiClientError } from './lib/api.ts';
-import { useResumeRefresh } from './hooks/useResumeRefresh.ts';
-import NotificationPrompt from './components/NotificationPrompt.tsx';
-import { removePushSubscription, syncPushSubscription } from './lib/push.ts';
 import { testConnection } from './lib/firebase.ts';
 import {
   enqueueOfflineEntry,
@@ -280,12 +277,6 @@ function KhataShell() {
     }
   }, [flushOfflineQueue, isOnline, queuedCount, shop]);
 
-  useResumeRefresh({ enabled: Boolean(user && shop), refreshData: loadSession });
-  // Re-register this device for push if permission was already granted earlier.
-  useEffect(() => {
-    if (user?.id) void syncPushSubscription();
-  }, [user?.id]);
-
   const handleAuthenticated = async () => {
     setActiveTab(getTabFromLocation());
     await loadSession();
@@ -293,7 +284,6 @@ function KhataShell() {
 
   const handleSignOut = async () => {
     try {
-      await removePushSubscription().catch(() => undefined);
       await apiFetch('/api/auth/logout', { method: 'POST' });
     } finally {
       setUser(null);
@@ -450,7 +440,6 @@ function KhataShell() {
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-[#090D16] dark:text-slate-100">
-      <NotificationPrompt locale={locale} />
       <div className="flex min-h-screen">
         {/* Desktop Sidebar */}
         <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex dark:border-slate-800 dark:bg-slate-900">

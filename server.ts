@@ -1,15 +1,13 @@
-import 'dotenv/config';
+﻿import 'dotenv/config';
 import path from 'node:path';
 import fs from 'node:fs';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import { createApp } from './src/server/app.ts';
-import { syncTurso } from './src/db/database.ts';
 
 async function startServer() {
   const PORT = Number(process.env.PORT || 3000);
   const app = createApp();
-  setInterval(() => syncTurso(), 5000);
 
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
@@ -106,7 +104,6 @@ export function injectQuery(url, queryToInject) {
   });
 
   const shutdown = () => {
-    syncTurso();
     server.close(() => {
       process.exit(0);
     });
