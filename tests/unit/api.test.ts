@@ -71,10 +71,12 @@ describe('Khata Live API & RBAC & Transactions', () => {
   });
 
   afterAll(async () => {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-    resetDbForTests();
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  });
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  resetDbForTests();
+
+  // libsql releases its native file handle when the Node process exits.
+  // Temporary test directory cleanup is therefore deferred until then.
+});
 
   it('enforces multi-tenant isolation, RBAC, transactions, reversals, day lock, and QR rules', async () => {
     const adminA = new TestClient(baseUrl);

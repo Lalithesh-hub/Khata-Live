@@ -19,7 +19,7 @@ import { I18nProvider, useI18n } from './i18n/index.tsx';
 import { apiFetch, ApiClientError } from './lib/api.ts';
 import { useResumeRefresh } from './hooks/useResumeRefresh.ts';
 import NotificationPrompt from './components/NotificationPrompt.tsx';
-import { removePushSubscription } from './lib/push.ts';
+import { removePushSubscription, syncPushSubscription } from './lib/push.ts';
 import { testConnection } from './lib/firebase.ts';
 import {
   enqueueOfflineEntry,
@@ -281,6 +281,10 @@ function KhataShell() {
   }, [flushOfflineQueue, isOnline, queuedCount, shop]);
 
   useResumeRefresh({ enabled: Boolean(user && shop), refreshData: loadSession });
+  // Re-register this device for push if permission was already granted earlier.
+  useEffect(() => {
+    if (user?.id) void syncPushSubscription();
+  }, [user?.id]);
 
   const handleAuthenticated = async () => {
     setActiveTab(getTabFromLocation());

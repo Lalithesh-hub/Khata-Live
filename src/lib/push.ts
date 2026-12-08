@@ -48,6 +48,34 @@ export async function enablePush(): Promise<EnablePushResult> {
   return 'granted';
 }
 
+/**
+ * Re-registers this device when permission was already granted but no subscription reached the
+ * server (e.g. the first "Turn on" tap happened before the VAPID keys were set, or the server
+ * database was reset). The prompt only shows while permission is "default", so without this the
+ * device would never retry. Safe to call on every login / app start.
+ */
+export async function syncPushSubscription(): Promise<void> {
+  if (!isPushSupported() || Notification.permission !== 'granted') return;
+  try {
+    const { publicKey } = await apiFetch<{ publicKey: string }>('/api/push/public-key');
+    const registration = await navigator.serviceWorker.ready;
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
+      });
+    }
+    // Always re-save: the server row may have been lost or belong to a previous user.
+    await apiFetch('/api/push/subscribe', {
+      method: 'POST',
+      body: JSON.stringify(subscription.toJSON()),
+    });
+  } catch {
+    /* push not configured on the server yet, or offline: retry on next launch */
+  }
+}
+
 /** Stops notifications for this device (used on sign-out so shared phones stay private). */
 export async function removePushSubscription(): Promise<void> {
   if (!isPushSupported()) return;
