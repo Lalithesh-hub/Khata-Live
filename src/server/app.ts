@@ -49,6 +49,8 @@ import {
   type NormalizedTxnInput,
 } from './integrations.ts';
 import { decryptSecret, encryptSecret } from './crypto.ts';
+import { registerPushRoutes } from './pushRoutes.ts';
+import { notifyAfterEntry } from './push.ts';
 import { formatINR, getTodayDateString } from '../shared/money.ts';
 import { addDaysIsoDate, computeExpiryStatus } from '../shared/expiry.ts';
 import { computeCustomerStatementData } from '../shared/statement.ts';
@@ -1544,6 +1546,8 @@ export function createApp() {
       const created = dbConn
         .prepare(`${ENTRY_SELECT_SQL} WHERE e.id = ? AND e.shop_id = ?`)
         .get(id, u.shopId) as Record<string, unknown>;
+
+      void notifyAfterEntry(u.shopId, u.name, mapEntry(created)).catch(() => undefined);
 
       res.status(201).json({ entry: mapEntry(created) });
     } catch (err) {
@@ -3623,6 +3627,8 @@ STRICT BOUNDARY RULES:
 
     res.json({ ok: true, ...result });
   });
+
+  registerPushRoutes(app);
 
   // Centralized error handler: never leak stack traces or internal details
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
