@@ -3,6 +3,20 @@ import type { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 
+const LINUX_CA_BUNDLE = '/etc/ssl/certs/ca-certificates.crt';
+
+export function configureLibsqlCertificateBundle(
+  env: NodeJS.ProcessEnv = process.env,
+  fileExists: (filePath: string) => boolean = fs.existsSync,
+): void {
+  if (!env.SSL_CERT_FILE && fileExists(LINUX_CA_BUNDLE)) {
+    env.SSL_CERT_FILE = LINUX_CA_BUNDLE;
+  }
+}
+
+// Rustls/libsql needs the system CA bundle path explicitly in Linux containers.
+configureLibsqlCertificateBundle();
+
 type LibsqlInstance = InstanceType<typeof Database>;
 
 let dbInstance: LibsqlInstance | null = null;
