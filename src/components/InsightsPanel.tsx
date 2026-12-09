@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../lib/api.ts';
 import { formatINR } from '../shared/money.ts';
+import { enablePush } from '../lib/push.ts';
 
 type Totals = { sales: number; profit: number; uncosted: number };
 type Item = { id: string; nameEn: string; nameTa: string; cost: number | null; stock: number };
@@ -18,6 +19,18 @@ export default function InsightsPanel({ locale }: { locale: string }) {
   const [data, setData] = useState<Data | null>(null);
   const load = useCallback(() => apiFetch<Data>('/api/insights').then(setData).catch(() => undefined), []);
   useEffect(() => { void load(); }, [load]);
+  const [pushStatus, setPushStatus] = useState('');
+  const testPush = async () => {
+    setPushStatus('…');
+    try {
+      const result = await enablePush();
+      if (result !== 'granted') return setPushStatus(`Not enabled: ${result}`);
+      const { sent } = await apiFetch<{ sent: number }>('/api/push/test', { method: 'POST' });
+      setPushStatus(sent > 0 ? `Sent to ${sent} device(s)` : 'Server could not deliver');
+    } catch (err) {
+      setPushStatus(`Failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
   if (!data) return null;
   const name = (i: Item) => (locale === 'ta' ? i.nameTa : i.nameEn);
   const save = async (id: string, value: string) => {
@@ -30,6 +43,10 @@ export default function InsightsPanel({ locale }: { locale: string }) {
   return (
     <section className="mt-6 space-y-3">
       <h2 className="text-lg font-semibold">{t.title}</h2>
+      <button type="button" onClick={() => void testPush()} className="rounded-lg bg-teal-700 px-3 py-2 text-sm text-white">
+        {locale === 'ta' ? 'அறிவிப்பைச் சோதிக்க' : 'Test notification'}
+      </button>
+      <p className="text-sm" role="status">{pushStatus}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {([[t.today, data.today], [t.month, data.month]] as const).map(([label, v]) => (
           <div key={label} className={card}>

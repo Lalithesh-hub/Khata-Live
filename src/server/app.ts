@@ -377,7 +377,7 @@ class ApiError extends Error {
 }
 
 import { registerPushRoutes } from './pushRoutes.ts';
-import { notifyAfterEntry } from './push.ts';
+import { notifyAfterEntry, notifyShopRoles } from './push.ts';
 
 import { registerInsightsRoutes } from './insightsRoutes.ts';
 
@@ -1366,6 +1366,12 @@ export function createApp() {
 
     const row = dbConn.prepare('SELECT * FROM customers WHERE id = ?').get(id) as Record<string, unknown>;
     res.status(201).json({ customer: mapCustomer(row) });
+    notifyShopRoles(u.shopId, ['admin', 'manager'], {
+      title: 'New customer added',
+      body: `${u.name} added ${parsed.data.name}.`,
+      url: '/dashboard',
+      tag: `customer-${id}`,
+    }).catch((err) => console.warn('Push notify failed:', err));
   });
 
   app.get('/api/customers/:id/statement', requireAuth, (req: AuthedRequest, res) => {
@@ -1628,6 +1634,8 @@ export function createApp() {
       });
 
       res.json({ ok: true });
+      const approved = dbConn.prepare(`${ENTRY_SELECT_SQL} WHERE e.id = ? AND e.shop_id = ?`).get(req.params.id, u.shopId) as Record<string, unknown>;
+      notifyAfterEntry(u.shopId, u.name, mapEntry(approved)).catch((err) => console.warn('Push notify failed:', err));
     } catch (err) {
       if (err instanceof ApiError) {
         res.status(err.status).json({ code: err.code });

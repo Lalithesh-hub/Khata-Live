@@ -71,7 +71,11 @@ export function isAllowedPushEndpoint(endpoint: string): boolean {
 }
 
 async function deliver(rows: SubscriptionRow[], payload: PushPayload): Promise<number> {
-  if (rows.length === 0 || !configure()) return 0;
+  if (!configure()) return 0;
+  if (rows.length === 0) {
+    console.log(`Push "${payload.title}": no subscribed devices`);
+    return 0;
+  }
   const db = getDb();
   const body = JSON.stringify(payload);
   let sent = 0;
@@ -95,6 +99,7 @@ async function deliver(rows: SubscriptionRow[], payload: PushPayload): Promise<n
       }
     }),
   );
+  console.log(`Push "${payload.title}": sent ${sent} of ${rows.length}`);
   return sent;
 }
 
@@ -142,7 +147,7 @@ export async function notifyAfterEntry(
     return;
   }
 
-  if (entry.status === 'done' && entry.itemId && entry.qty) {
+  if ((entry.status === 'done' || entry.status === 'approved') && entry.itemId && entry.qty) {
     const item = getDb()
       .prepare('SELECT name_en, stock, alert_level FROM items WHERE id = ? AND shop_id = ?')
       .get(entry.itemId, shopId) as { name_en: string; stock: number; alert_level: number } | undefined;
