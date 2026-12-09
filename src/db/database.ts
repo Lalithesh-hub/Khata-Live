@@ -156,10 +156,6 @@ export function runMigrations(db: DatabaseSync = getDb()): void {
     'SELECT name FROM _migrations WHERE name = ?'
   );
 
-  const markStmt = db.prepare(
-    'INSERT INTO _migrations (name, applied_at) VALUES (?, ?)'
-  );
-
   for (const file of files) {
     const already = checkStmt.get(file) as { name: string } | undefined;
 
@@ -170,13 +166,16 @@ export function runMigrations(db: DatabaseSync = getDb()): void {
       'utf8'
     );
 
-    db.exec('BEGIN IMMEDIATE;');
+    // Send the whole migration as one batch. On remote Turso, running the
+    // prepared INSERT between BEGIN and COMMIT loses the transaction.
+    const name = file.replace(/'/g, "''");
+    const appliedAt = new Date().toISOString();
 
     try {
-      db.exec(sql);
-      markStmt.run(file, new Date().toISOString());
-      db.exec('COMMIT;');
-        } catch (err) {
+      db.exec(
+        `BEGIN IMMEDIATE;\n${sql}\n;\nINSERT INTO _migrations (name, applied_at) VALUES ('${name}', '${appliedAt}');\nCOMMIT;`
+      );
+    } catch (err) {
       try {
         db.exec('ROLLBACK;');
       } catch {
@@ -185,8 +184,7 @@ export function runMigrations(db: DatabaseSync = getDb()): void {
 
       throw err;
     }
-}
-
+  }
 }
 
 export function withTransaction<T>(
@@ -222,4 +220,3 @@ export function resetDbForTests(): void {
     currentDbPath = null;
   }
 }
-
