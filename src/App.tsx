@@ -38,6 +38,9 @@ import type {
   UserRole,
 } from './shared/types.ts';
 import AuthScreen from './components/AuthScreen.tsx';
+import InsightsPanel from './components/InsightsPanel.tsx';
+import NotificationPrompt from './components/NotificationPrompt.tsx';
+import { syncPushSubscription, removePushSubscription } from './lib/push.ts';
 
 const DashboardTab = lazy(() => import('./components/DashboardTab.tsx'));
 const LedgerTab = lazy(() => import('./components/LedgerTab.tsx'));
@@ -201,6 +204,10 @@ function KhataShell() {
     setSettings(settingsRes.settings);
   }, []);
 
+  useEffect(() => {
+    if (user?.id) void syncPushSubscription();
+  }, [user?.id, user?.shopId]);
+
   const loadSession = useCallback(async () => {
     setBooting(true);
     try {
@@ -283,6 +290,7 @@ function KhataShell() {
   };
 
   const handleSignOut = async () => {
+    await removePushSubscription().catch(() => undefined);
     try {
       await apiFetch('/api/auth/logout', { method: 'POST' });
     } finally {
@@ -681,6 +689,7 @@ function KhataShell() {
                 }
               >
                 {activeTab === 'dashboard' && (
+                  <>
                   <DashboardTab
                     report={report}
                     items={items}
@@ -694,6 +703,8 @@ function KhataShell() {
                     onApproveEntry={handleApprove}
                     onRejectEntry={handleReject}
                   />
+                  {user.role !== 'cashier' && <InsightsPanel locale={locale} />}
+                  </>
                 )}
                 {activeTab === 'ledger' && (
                   <LedgerTab
@@ -759,6 +770,7 @@ function KhataShell() {
               </Suspense>
             )}
           </main>
+          <NotificationPrompt locale={locale} />
         </div>
       </div>
 

@@ -376,6 +376,11 @@ class ApiError extends Error {
   }
 }
 
+import { registerPushRoutes } from './pushRoutes.ts';
+import { notifyAfterEntry } from './push.ts';
+
+import { registerInsightsRoutes } from './insightsRoutes.ts';
+
 export function createApp() {
   const db = getDb();
   runMigrations(db);
@@ -957,6 +962,8 @@ export function createApp() {
   });
 
   // --- SETTINGS & QR UPLOAD ---
+  registerInsightsRoutes(app);
+
   // Settings rarely change: cache per shop (single instance), clear on any settings write.
   const settingsCache = new Map<string, ReturnType<typeof mapSettings>>();
   app.use('/api/settings', (req, res, next) => {
@@ -1561,7 +1568,10 @@ export function createApp() {
         .prepare(`${ENTRY_SELECT_SQL} WHERE e.id = ? AND e.shop_id = ?`)
         .get(id, u.shopId) as Record<string, unknown>;
 
-      res.status(201).json({ entry: mapEntry(created) });
+      const entry = mapEntry(created);
+      res.status(201).json({ entry });
+      // After the response, so a slow or failing push never affects saving.
+      notifyAfterEntry(u.shopId, u.name, entry).catch((err) => console.warn('Push notify failed:', err));
     } catch (err) {
       if (err instanceof ApiError) {
         res.status(err.status).json({ code: err.code, ...(err.extra || {}) });
@@ -3656,6 +3666,8 @@ STRICT BOUNDARY RULES:
     }
     res.status(500).json({ code: 'ERR_INTERNAL' });
   });
+
+  registerPushRoutes(app);
 
   return app;
 }
