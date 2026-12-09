@@ -17,7 +17,11 @@ const TA: typeof EN = { title: 'வணிக நிலவரம்', today: 'இ
 export default function InsightsPanel({ locale }: { locale: string }) {
   const t = locale === 'ta' ? TA : EN;
   const [data, setData] = useState<Data | null>(null);
-  const load = useCallback(() => apiFetch<Data>('/api/insights').then(setData).catch(() => undefined), []);
+  const [error, setError] = useState('');
+  const load = useCallback(
+    () => apiFetch<Data>('/api/insights').then(setData).catch((e) => setError(e instanceof Error ? e.message : String(e))),
+    [],
+  );
   useEffect(() => { void load(); }, [load]);
   const [pushStatus, setPushStatus] = useState('');
   const testPush = async () => {
@@ -31,7 +35,7 @@ export default function InsightsPanel({ locale }: { locale: string }) {
       setPushStatus(`Failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   };
-  if (!data) return null;
+  if (!data) return <p className="mt-6 text-sm">{error ? `${t.title}: ${error}` : `${t.title}…`}</p>;
   const name = (i: Item) => (locale === 'ta' ? i.nameTa : i.nameEn);
   const save = async (id: string, value: string) => {
     if (value === '') return;

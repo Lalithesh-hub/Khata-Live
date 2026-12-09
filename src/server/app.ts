@@ -2506,7 +2506,7 @@ Available shop items: ${JSON.stringify(items)}
 Available customers: ${JSON.stringify(customers)}`;
 
       const response = await clients.ai.models.generateContent({
-        model: 'gemini-2.5-flash-lite',
+        model: 'gemini-3.5-flash-lite',
         contents: prompt,
         config: {
           systemInstruction,
@@ -2626,7 +2626,7 @@ Available customers: ${JSON.stringify(customers)}`;
           return;
         }
         const transcribeRes = await aiClient.models.generateContent({
-          model: 'gemini-2.5-flash-lite',
+          model: 'gemini-3.5-flash-lite',
           contents: {
             parts: [
               {
@@ -2722,7 +2722,7 @@ STRICT BOUNDARY RULES:
       let rawText = '{}';
       if (aiClient) {
         const agentRes = await aiClient.models.generateContent({
-          model: 'gemini-2.5-flash-lite',
+          model: 'gemini-3.5-flash-lite',
           contents: `User message: ${JSON.stringify(transcript)}\nUI fallback locale: ${parsed.data.locale}\nShop live snapshot: ${JSON.stringify(shopSnapshot)}`,
           config: {
             systemInstruction,

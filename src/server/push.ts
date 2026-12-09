@@ -1,4 +1,5 @@
 import * as webPushModule from 'web-push';
+import https from 'node:https';
 import { getDb } from '../db/database.ts';
 import { formatINR } from '../shared/money.ts';
 import type { EntryDTO } from '../shared/types.ts';
@@ -21,6 +22,9 @@ interface SubscriptionRow {
   p256dh: string;
   auth: string;
 }
+
+// Force IPv4: dual-stack connection attempts can fail with an empty error message.
+const pushAgent = new https.Agent({ family: 4 });
 
 let configured: boolean | null = null;
 
@@ -85,7 +89,7 @@ async function deliver(rows: SubscriptionRow[], payload: PushPayload): Promise<n
         await webpush.sendNotification(
           { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
           body,
-          { TTL: 60 * 60 * 12 },
+          { TTL: 60 * 60 * 12, agent: pushAgent, timeout: 10_000 },
         );
         sent += 1;
       } catch (err) {
@@ -94,7 +98,8 @@ async function deliver(rows: SubscriptionRow[], payload: PushPayload): Promise<n
           // Subscription expired or the user revoked permission: forget it.
           db.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(row.id);
         } else {
-          console.warn('Push delivery failed:', status ?? (err instanceof Error ? err.message : err));
+          const e = err as { name?: string; code?: string; message?: string; body?: string };
+          console.warn('Push delivery failed:', JSON.stringify({ status, name: e.name, code: e.code, message: e.message, body: e.body }));
         }
       }
     }),
