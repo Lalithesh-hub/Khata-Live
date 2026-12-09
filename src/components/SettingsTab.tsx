@@ -390,6 +390,8 @@ export default function SettingsTab({
               <div className="rounded-lg border border-slate-200 bg-white p-3 text-center dark:border-slate-700">
                 <img
                   src={settings.qrUrl}
+                  loading="lazy"
+                  decoding="async"
                   alt={t.settings.qrTitle}
                   data-testid="settings-qr-preview"
                   className="mx-auto h-40 w-40 object-contain"
@@ -431,6 +433,8 @@ export default function SettingsTab({
               <div className="rounded-lg border border-slate-200 bg-white p-3 text-center dark:border-slate-700">
                 <img
                   src={settings.logoUrl}
+                  loading="lazy"
+                  decoding="async"
                   alt={t.settings.logoTitle}
                   data-testid="settings-logo-preview"
                   className="mx-auto h-24 w-24 rounded-lg object-contain"

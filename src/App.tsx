@@ -332,12 +332,26 @@ function KhataShell() {
   };
 
   const handleApprove = async (id: string) => {
-    await apiFetch(`/api/entries/${id}/approve`, { method: 'POST' });
+    const before = entries.find((e) => e.id === id)?.status;
+    setEntries((list) => list.map((e) => (e.id === id ? { ...e, status: 'approved' } : e)));
+    try {
+      await apiFetch(`/api/entries/${id}/approve`, { method: 'POST' });
+    } catch (err) {
+      if (before) setEntries((list) => list.map((e) => (e.id === id ? { ...e, status: before } : e)));
+      throw err;
+    }
     await refreshData();
   };
 
   const handleReject = async (id: string) => {
-    await apiFetch(`/api/entries/${id}/reject`, { method: 'POST' });
+    const before = entries.find((e) => e.id === id)?.status;
+    setEntries((list) => list.map((e) => (e.id === id ? { ...e, status: 'rejected' } : e)));
+    try {
+      await apiFetch(`/api/entries/${id}/reject`, { method: 'POST' });
+    } catch (err) {
+      if (before) setEntries((list) => list.map((e) => (e.id === id ? { ...e, status: before } : e)));
+      throw err;
+    }
     await refreshData();
   };
 
@@ -393,7 +407,14 @@ function KhataShell() {
   };
 
   const handleDeleteItem = async (id: string) => {
-    await apiFetch(`/api/items/${id}`, { method: 'DELETE' });
+    const removed = items.find((i) => i.id === id);
+    setItems((list) => list.filter((i) => i.id !== id));
+    try {
+      await apiFetch(`/api/items/${id}`, { method: 'DELETE' });
+    } catch (err) {
+      if (removed) setItems((list) => [...list, removed]);
+      throw err;
+    }
     await refreshData();
   };
 

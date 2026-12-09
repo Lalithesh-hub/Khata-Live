@@ -398,14 +398,22 @@ export function ingestNormalizedTransactions(params: {
   let successfulUpiCount = 0;
   const now = new Date().toISOString();
 
-  const checkByExt = db.prepare(
-    'SELECT id FROM payment_transactions WHERE shop_id = ? AND external_txn_id = ?',
+  // One query each for the whole batch instead of up to three per transaction.
+  const existing = (sql: string, values: unknown[]) =>
+    new Set(
+      (db.prepare(sql).all(shopId, JSON.stringify(values.filter(Boolean))) as { v: string }[]).map((r) => r.v),
+    );
+  const seenExt = existing(
+    'SELECT external_txn_id AS v FROM payment_transactions WHERE shop_id = ? AND external_txn_id IN (SELECT value FROM json_each(?))',
+    txns.map((t) => t.externalTxnId),
   );
-  const checkByRef = db.prepare(
-    'SELECT id FROM payment_transactions WHERE shop_id = ? AND reference_number = ?',
+  const seenRef = existing(
+    'SELECT reference_number AS v FROM payment_transactions WHERE shop_id = ? AND reference_number IN (SELECT value FROM json_each(?))',
+    txns.map((t) => t.referenceNumber),
   );
-  const checkDayLock = db.prepare(
-    'SELECT id FROM day_closes WHERE shop_id = ? AND date = ?',
+  const lockedDates = existing(
+    'SELECT date AS v FROM day_closes WHERE shop_id = ? AND date IN (SELECT value FROM json_each(?))',
+    txns.map((t) => t.date),
   );
   const insertEntry = db.prepare(
     `INSERT INTO entries (
@@ -423,18 +431,21 @@ export function ingestNormalizedTransactions(params: {
   );
 
   for (const txn of txns) {
-    if (txn.externalTxnId && checkByExt.get(shopId, txn.externalTxnId)) {
+    if (txn.externalTxnId && seenExt.has(txn.externalTxnId)) {
       duplicatesSkipped++;
       continue;
     }
-    if (txn.referenceNumber && checkByRef.get(shopId, txn.referenceNumber)) {
+    if (txn.referenceNumber && seenRef.has(txn.referenceNumber)) {
       duplicatesSkipped++;
       continue;
     }
 
+    if (txn.externalTxnId) seenExt.add(txn.externalTxnId);
+    if (txn.referenceNumber) seenRef.add(txn.referenceNumber);
+
     let linkedEntryId: string | null = null;
     if (txn.status === 'success' && txn.paymentMethod === 'upi') {
-      const locked = checkDayLock.get(shopId, txn.date);
+      const locked = lockedDates.has(txn.date);
       if (!locked) {
         linkedEntryId = crypto.randomUUID();
         const label = txn.upiApp ? txn.upiApp.toUpperCase() : 'UPI';

@@ -957,12 +957,30 @@ export function createApp() {
   });
 
   // --- SETTINGS & QR UPLOAD ---
+  // Settings rarely change: cache per shop (single instance), clear on any settings write.
+  const settingsCache = new Map<string, ReturnType<typeof mapSettings>>();
+  app.use('/api/settings', (req, res, next) => {
+    if (req.method !== 'GET') {
+      settingsCache.clear();
+      res.on('finish', () => settingsCache.clear());
+    }
+    next();
+  });
+
   app.get('/api/settings', requireAuth, (req: AuthedRequest, res) => {
+    const shopId = req.authUser!.shopId;
+    const cached = settingsCache.get(shopId);
+    if (cached) {
+      res.json({ settings: cached });
+      return;
+    }
     const dbConn = getDb();
     const row = dbConn
       .prepare('SELECT * FROM shop_settings WHERE shop_id = ?')
-      .get(req.authUser!.shopId) as Record<string, unknown>;
-    res.json({ settings: mapSettings(row) });
+      .get(shopId) as Record<string, unknown>;
+    const settings = mapSettings(row);
+    settingsCache.set(shopId, settings);
+    res.json({ settings });
   });
 
   app.patch('/api/settings', requireAuth, requireRole('admin'), (req: AuthedRequest, res) => {
@@ -2036,7 +2054,13 @@ export function createApp() {
           throw new ApiError(403, 'ERR_DAY_LOCKED');
         }
 
-        const itemLookup = dbConn.prepare('SELECT id, name_en, name_ta FROM items WHERE id = ? AND shop_id = ?');
+        const itemsById = new Map(
+          (
+            dbConn
+              .prepare('SELECT id, name_en, name_ta FROM items WHERE shop_id = ? AND id IN (SELECT value FROM json_each(?))')
+              .all(u.shopId, JSON.stringify(data.lines.map((l) => l.itemId))) as { id: string; name_en: string; name_ta: string }[]
+          ).map((it) => [it.id, it]),
+        );
         const resolvedLines: {
           itemId: string;
           nameSnapshot: string;
@@ -2046,9 +2070,7 @@ export function createApp() {
         }[] = [];
 
         for (const line of data.lines) {
-          const item = itemLookup.get(line.itemId, u.shopId) as
-            | { id: string; name_en: string; name_ta: string }
-            | undefined;
+          const item = itemsById.get(line.itemId);
           if (!item) {
             throw new ApiError(404, 'ERR_NOT_FOUND');
           }
